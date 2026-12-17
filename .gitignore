@@ -6,3 +6,4 @@ build/
 .venv/
 notebooks/output/
 .DS_Store
+notebooks/example_data/
