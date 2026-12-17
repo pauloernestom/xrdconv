@@ -48,11 +48,31 @@ def write(pattern: Pattern, target: Union[PathLike, BinaryIO],
     return handler
 
 
+def _axis(pattern: Pattern, x_axis: str, wavelength: Optional[float],
+          energy: Optional[float]) -> Pattern:
+    """Apply the ``x_axis`` choice of :func:`convert`."""
+    axis = (x_axis or "2theta").lower().replace("-", "").replace(" ", "")
+    if axis in ("q",):
+        return pattern.to_q(wavelength, energy=energy)
+    if axis in ("2theta", "twotheta", "2th"):
+        if wavelength is not None or energy is not None:
+            raise ValueError("wavelength and energy are used only with x_axis='q'")
+        return pattern
+    raise ValueError(f"x_axis must be '2theta' or 'q', not {x_axis!r}")
+
+
 def convert(source: Source, target: Union[PathLike, BinaryIO], *,
             from_format: Optional[str] = None, to_format: Optional[str] = None,
-            **options) -> Pattern:
-    """Read ``source`` and write it to ``target``. Returns the pattern read."""
-    pattern = read(source, format=from_format)
+            x_axis: str = "2theta", wavelength: Optional[float] = None,
+            energy: Optional[float] = None, **options) -> Pattern:
+    """Read ``source`` and write it to ``target``. Returns the pattern written.
+
+    With ``x_axis="q"`` the scan axis is converted from 2-theta to
+    ``Q = 4 pi sin(theta) / lambda`` (1/angstrom), using the file's own
+    wavelength unless ``wavelength`` (angstrom) or ``energy`` (keV) is given.
+    Q can be written to the text formats (xy, xye, csv), chi and xlsx.
+    """
+    pattern = _axis(read(source, format=from_format), x_axis, wavelength, energy)
     write(pattern, target, format=to_format, **options)
     return pattern
 
@@ -60,8 +80,12 @@ def convert(source: Source, target: Union[PathLike, BinaryIO], *,
 def convert_many(sources: Iterable[PathLike], to_format: str,
                  out_dir: Optional[PathLike] = None, *,
                  from_format: Optional[str] = None, overwrite: bool = False,
-                 **options) -> List[Path]:
-    """Batch-convert files. Output names keep the stem and take the new extension."""
+                 x_axis: str = "2theta", wavelength: Optional[float] = None,
+                 energy: Optional[float] = None, **options) -> List[Path]:
+    """Batch-convert files. Output names keep the stem and take the new extension.
+
+    ``x_axis``, ``wavelength`` and ``energy`` work as in :func:`convert`.
+    """
     handler = registry.for_writing(to_format)
     ext = handler.extensions[0]
     written: List[Path] = []
@@ -72,7 +96,7 @@ def convert_many(sources: Iterable[PathLike], to_format: str,
         dest = dest_dir / (src.stem + ext)
         if dest.resolve() == src.resolve() or (dest.exists() and not overwrite):
             raise FileExistsError(f"{dest} exists (pass overwrite=True)")
-        pattern = read(src, format=from_format)
+        pattern = _axis(read(src, format=from_format), x_axis, wavelength, energy)
         handler.write(pattern, dest, **options)
         written.append(dest)
     return written

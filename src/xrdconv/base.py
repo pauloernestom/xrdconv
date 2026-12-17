@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import functools
 import os
 from pathlib import Path
 from typing import BinaryIO, Dict, List, Optional, Sequence, Type, Union
 
-from .model import Pattern
+from .model import Pattern, is_q_label
 
 PathLike = Union[str, "os.PathLike[str]"]
 Source = Union[PathLike, bytes, BinaryIO]
@@ -37,6 +38,33 @@ class FormatHandler:
     multi_scan: bool = False
     can_read: bool = True
     can_write: bool = True
+    #: Whether the writer can store a Q axis. Formats that store 2-theta
+    #: angles (start/step headers, angle units) leave it False, and their
+    #: writer refuses patterns whose scan axis is Q.
+    any_x_axis: bool = False
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        dumps = cls.__dict__.get("dumps")
+        if dumps is not None and not getattr(dumps, "_checks_axis", False):
+            @functools.wraps(dumps)
+            def checked(self, pattern, *args, **options):
+                self.check_axis(pattern)
+                return dumps(self, pattern, *args, **options)
+            checked._checks_axis = True  # type: ignore[attr-defined]
+            cls.dumps = checked  # type: ignore[assignment]
+
+    def check_axis(self, pattern: Pattern) -> None:
+        """Raise :class:`FormatError` when this format cannot store the
+        pattern's scan axis (for example Q data in a 2-theta-only format)."""
+        if self.any_x_axis:
+            return
+        for s in pattern.scans:
+            if is_q_label(s.x_label):
+                q_ok = ", ".join(h.name for h in registry if h.can_write and h.any_x_axis)
+                raise FormatError(
+                    f"{self.name} stores 2-theta angles, but the scan axis is Q; "
+                    f"write Q data as one of: {q_ok}, or convert it back with to_two_theta()")
 
     # -- to be implemented -------------------------------------------------
     def sniff(self, head: bytes, filename: str = "") -> float:

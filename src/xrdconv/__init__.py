@@ -19,12 +19,20 @@ own::
 
 from __future__ import annotations
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from . import formats as _formats  # noqa: F401  (registers every format)
 from .api import convert, convert_many, detect_format, list_formats, read, write
 from .base import FormatError, FormatHandler, registry
-from .model import Pattern, Scan, Wavelength
+from .model import (
+    Pattern,
+    Scan,
+    Wavelength,
+    energy_to_wavelength,
+    q_to_two_theta,
+    two_theta_to_q,
+    wavelength_to_energy,
+)
 
 __all__ = [
     "FormatError",
@@ -36,8 +44,12 @@ __all__ = [
     "convert",
     "convert_many",
     "detect_format",
+    "energy_to_wavelength",
     "list_formats",
+    "q_to_two_theta",
     "read",
     "registry",
+    "two_theta_to_q",
+    "wavelength_to_energy",
     "write",
 ]

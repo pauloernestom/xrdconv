@@ -21,7 +21,7 @@ from xml.sax.saxutils import escape
 
 from .._util import one_line
 from ..base import FormatError, FormatHandler, registry
-from ..model import COUNTS, Pattern, Scan
+from ..model import COUNTS, Q, Pattern, Scan, is_q_label
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -52,6 +52,7 @@ class ExcelXLSXFormat(FormatHandler):
     name = "xlsx"
     description = "Excel workbook (.xlsx)"
     extensions = (".xlsx",)
+    any_x_axis = True
     binary = True
     multi_scan = True
 
@@ -125,6 +126,8 @@ class ExcelXLSXFormat(FormatHandler):
             sigma = [r[2] for r in numeric]
         scan = Scan(x=[r[0] for r in numeric], y=[r[1] for r in numeric], sigma=sigma, y_unit=COUNTS)
         scan.metadata["sheet"] = title
+        if labels and is_q_label(labels[0]):
+            scan.x_label = Q
         if labels:
             scan.metadata["column_labels"] = labels
         return scan
@@ -189,7 +192,7 @@ class ExcelXLSXFormat(FormatHandler):
             while name in used:
                 name = name[:28] + f"_{i + 1}"
             used.add(name)
-            head = [s.x_label or "2Theta", f"Intensity ({s.y_unit})"]
+            head = ["Q (1/A)" if is_q_label(s.x_label) else (s.x_label or "2Theta"), f"Intensity ({s.y_unit})"]
             cols = [s.x, s.y]
             if s.sigma is not None:
                 head.append("Sigma")

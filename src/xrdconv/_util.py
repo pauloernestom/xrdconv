@@ -109,7 +109,7 @@ def warn_if_rounded(y, fmt_name: str) -> None:
     y = np.asarray(y, dtype=float)
     if y.size and np.max(np.abs(y - np.rint(y))) > 1e-6:
         warnings.warn(f"{fmt_name} stores whole counts: intensities were rounded "
-                      "(normalised or fractional data lose precision)", stacklevel=3)
+                      "(normalised or fractional data lose precision)", stacklevel=4)
 
 
 def check_equidistant(scan, fmt_name: str) -> None:

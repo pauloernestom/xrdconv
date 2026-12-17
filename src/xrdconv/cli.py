@@ -40,9 +40,17 @@ def _cmd_convert(args) -> int:
         options["scan"] = args.scan
     if args.header:
         options["header"] = True
+    axis = {}
+    if args.q:
+        axis = {"x_axis": "q", "wavelength": args.wavelength, "energy": args.energy}
+    elif args.wavelength is not None or args.energy is not None:
+        print("error: --wavelength and --energy go with --q", file=sys.stderr)
+        return 2
     out = Path(args.output) if args.output else None
     if out and len(args.files) == 1 and not out.is_dir() and out.suffix:
         p = read(args.files[0], format=args.from_format)
+        if args.q:
+            p = p.to_q(args.wavelength, energy=args.energy)
         write(p, args.output, format=args.to, **options)
         print(f"{args.files[0]} -> {args.output}")
         return 0
@@ -53,7 +61,7 @@ def _cmd_convert(args) -> int:
     for f in args.files:
         try:
             out = convert_many([f], args.to, args.output, from_format=args.from_format,
-                               overwrite=args.force, **options)
+                               overwrite=args.force, **axis, **options)
             print(f"{f} -> {out[0]}")
         except (FormatError, OSError, ValueError, KeyError) as e:
             print(f"{f}: error: {e}", file=sys.stderr)
@@ -80,6 +88,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     pc.add_argument("--from", dest="from_format", help="input format (default: detect)")
     pc.add_argument("--scan", type=int, help="scan index for single-scan formats (-1 merges)")
     pc.add_argument("--header", action="store_true", help="write comment header (XY formats)")
+    pc.add_argument("--q", action="store_true",
+                    help="write Q = 4 pi sin(theta)/lambda (1/A) instead of 2-theta; "
+                         "uses the file's wavelength unless --wavelength or --energy is given")
+    wl = pc.add_mutually_exclusive_group()
+    wl.add_argument("--wavelength", type=float, metavar="A", help="X-ray wavelength in angstrom, for --q")
+    wl.add_argument("--energy", type=float, metavar="KEV", help="X-ray energy in keV, for --q (lambda = 12.398 / E)")
     pc.add_argument("-f", "--force", action="store_true", help="overwrite existing files")
     pc.set_defaults(func=_cmd_convert)
 

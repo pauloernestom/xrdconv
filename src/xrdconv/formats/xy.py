@@ -13,7 +13,7 @@ import numpy as np
 
 from .._util import ang, decode_text, numbers_in, text_head
 from ..base import FormatError, FormatHandler, registry
-from ..model import COUNTS, Pattern, Scan
+from ..model import COUNTS, Q, Pattern, Scan, is_q_label
 
 
 def _decimal_comma(lines: List[str]) -> bool:
@@ -64,12 +64,24 @@ def _comment_value(header: List[str], key: str) -> str:
     return ""
 
 
+def _q_header(header: List[str]) -> bool:
+    """True when a column header names Q as the first column
+    (``# Columns: Q counts`` from xrdconv, or ``Q,Intensity`` in a CSV)."""
+    cols = _comment_value(header, "columns")
+    if cols:
+        return is_q_label(cols.split()[0])
+    last = header[-1].lstrip("#;! ") if header else ""
+    first = last.replace(",", " ").replace(";", " ").replace("\t", " ").split()
+    return bool(first) and is_q_label(" ".join(first[:2]) if len(first) > 1 and first[1].startswith("(") else first[0])
+
+
 class XYFormat(FormatHandler):
     name = "xy"
     description = "Plain two-column text (2-theta, intensity)"
     extensions = (".xy", ".txt", ".dat", ".asc")
     columns = 2
     delimiter = " "
+    any_x_axis = True
 
     def sniff(self, head: bytes, filename: str = "") -> float:
         if b"\x00" in head[:512]:
@@ -103,6 +115,8 @@ class XYFormat(FormatHandler):
         arr = np.array([r[:width] for r in rows], dtype=float)
         sigma = arr[:, 2] if width >= 3 else None
         scan = Scan(x=arr[:, 0], y=arr[:, 1], sigma=sigma, y_unit=COUNTS)
+        if _q_header(header):
+            scan.x_label = Q
         p = Pattern(scans=[scan])
         p.sample = _comment_value(header, "sample")
         if header:
@@ -138,11 +152,14 @@ class XYFormat(FormatHandler):
         w = p.wavelength
         if w.anode:
             h.append(f"# Anode: {w.anode}")
-        if w.alpha1:
+        if is_q_label(s.x_label) and s.metadata.get("q_wavelength"):
+            h.append(f"# Wavelength: {s.metadata['q_wavelength']:g}")
+        elif w.alpha1:
             h.append(f"# Wavelength: {w.alpha1}")
         if s.step_time:
             h.append(f"# Step time: {s.step_time}")
-        h.append(f"# Columns: {s.x_label} {s.y_unit}" + (" esd" if self.columns >= 3 else ""))
+        h.append(f"# Columns: {s.x_label} {s.y_unit}" + (" esd" if self.columns >= 3 else "")
+                 + (" (Q in 1/A)" if is_q_label(s.x_label) else ""))
         return h
 
 

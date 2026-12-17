@@ -94,6 +94,34 @@ and is checked for consistency on every read (files that do not add up are refus
 
 Any of these can also be read gzip-compressed (`scan.ras.gz`).
 
+## 2θ to Q
+
+Convert the scan axis from 2θ (degrees) to the momentum transfer
+Q = 4π sin θ / λ (Å⁻¹). The file's own wavelength is used when it has one
+(Kα1 for a lab source); otherwise, or to override it, give the wavelength in
+Å or the X-ray energy in keV (λ = 12.398 / E):
+
+```python
+q = pattern.to_q()                  # wavelength stored in the file
+q = pattern.to_q(0.7093)            # wavelength in angstrom
+q = pattern.to_q(energy=17.48)      # energy in keV
+xrdconv.write(q, "sample_q.xy", header=True)
+
+xrdconv.convert("sample.ras", "sample_q.xye", x_axis="q", energy=30)
+back = q.to_two_theta()             # and back
+```
+
+The helpers `two_theta_to_q`, `q_to_two_theta`, `energy_to_wavelength` and
+`wavelength_to_energy` work on plain numbers and numpy arrays.
+
+Q data can be written as XY, XYE, CSV, Fit2D CHI and Excel; formats that store
+2θ angles (RAW, XRDML, GSAS...) refuse it rather than mislabel it.
+
+```bash
+xrdconv convert sample.raw -o sample_q.xy --q                  # file wavelength
+xrdconv convert *.xy --to xye -o out/ --q --energy 17.48       # XY holds no wavelength
+```
+
 ## Reader options
 
 Some readers take options, passed through `read`:
@@ -113,7 +141,8 @@ XRDML attenuation factors are always applied.
 
 * `Pattern`: one file. Holds `scans`, `wavelength`, `sample`, `comment`,
   `date` and a free `metadata` dict.
-* `Scan`: one range. Holds `x` (2-theta, degrees), `y`, optional `sigma`,
+* `Scan`: one range. Holds `x` (2-theta in degrees, or Q in Å⁻¹ when
+  `x_label` is `"Q"`), `y`, optional `sigma`,
   `step_time` (seconds) and `y_unit` (`"counts"` or `"cps"`). Writers convert
   between counts and cps when the step time is known.
 * `Wavelength`: anode, Kα1, Kα2, Kβ and the Kα2/Kα1 ratio.

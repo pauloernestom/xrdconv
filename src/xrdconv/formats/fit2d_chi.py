@@ -10,13 +10,14 @@ import numpy as np
 
 from .._util import decode_text, numbers_in, one_line, text_head
 from ..base import FormatError, FormatHandler, registry
-from ..model import COUNTS, Pattern, Scan
+from ..model import COUNTS, Q, TWO_THETA, Pattern, Scan, is_q_label
 
 
 class Fit2DChiFormat(FormatHandler):
     name = "chi"
     description = "Fit2D CHI (integrated 1D pattern)"
     extensions = (".chi",)
+    any_x_axis = True
 
     def sniff(self, head: bytes, filename: str = "") -> float:
         lines = text_head(head).splitlines()
@@ -38,14 +39,15 @@ class Fit2DChiFormat(FormatHandler):
             raise FormatError("CHI file holds no data")
         arr = np.array([r[:2] for r in rows])
         label = lines[1].strip() if len(lines) > 1 else "2Theta"
-        x_label = "2Theta" if "theta" in label.lower() else label
+        x_label = TWO_THETA if "theta" in label.lower() else Q if is_q_label(label) else label
         p = Pattern(sample=lines[0].strip(), comment=lines[0].strip())
         p.scans.append(Scan(x=arr[:, 0], y=arr[:, 1], x_label=x_label, y_unit=COUNTS))
         return p
 
     def dumps(self, pattern: Pattern, scan: int = 0, **_) -> bytes:
         s = pattern.scans[scan]
-        out = [one_line(pattern.sample) or "xrdconv", "2-Theta Angle (Degrees)", "Intensity", f"{len(s):6d}"]
+        axis = "Q (Angstroms^-1)" if is_q_label(s.x_label) else "2-Theta Angle (Degrees)"
+        out = [one_line(pattern.sample) or "xrdconv", axis, "Intensity", f"{len(s):6d}"]
         out += [f"  {x:.6E}  {y:.6E}" for x, y in zip(s.x, s.y)]
         return ("\n".join(out) + "\n").encode("ascii")
 
