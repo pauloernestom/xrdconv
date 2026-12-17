@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "xrdconv"
 dynamic = ["version"]
-description = "Read, write and convert X-ray powder diffraction file formats (Bruker RAW/BRML, XRDML, Rigaku RAS/RASX, Philips RD/UDF, GSAS, XY and more)"
+description = "Read, write and convert X-ray powder diffraction file formats (Bruker RAW/BRML, XRDML, Rigaku RAS/RASX, Shimadzu RAW, Philips RD/UDF, GSAS, XPowder PLV, Excel, NeXus, XY and more)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -26,6 +26,7 @@ dependencies = ["numpy>=1.21"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+nexus = ["h5py>=3"]
 
 [project.scripts]
 xrdconv = "xrdconv.cli:main"

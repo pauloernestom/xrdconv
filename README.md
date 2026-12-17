@@ -78,12 +78,21 @@ xrdconv convert multi.raw --to xy --scan -1  # merge all ranges into one XY
 | `xdd` | XDD (Fourya, XFIT, Koalariet, TOPAS) | .xdd | ✓ | ✓ |
 | `chi` | Fit2D CHI | .chi | ✓ | ✓ |
 | `psi_dmc` | PSI DMC / HRPT neutron data | .dat | ✓ | – |
+| `shimadzu_raw` | Shimadzu XRD binary (Ver 4.5) ² | .raw .org | ✓ | – |
+| `plv` | XPowder PLV (legacy, Ver. 2.0, 3.0; writes 3.0) | .plv | ✓ | ✓ |
+| `xlsx` | Excel workbook (one sheet per scan) | .xlsx | ✓ | ✓ |
+| `nexus` | NeXus / HDF5, 1-D NXdata ³ | .nxs .h5 .hdf5 | ✓ | – |
 | `xy` | Two-column text | .xy .txt | ✓ | ✓ |
 | `xye` | Three-column text (Mercury XYE) | .xye | ✓ | ✓ |
 | `csv` | Comma-separated | .csv | ✓ | ✓ |
 
 ¹ The writer makes a minimal archive that xrdconv and other readers open;
 the vendor software may expect more elements.
+² No public description exists: the layout was worked out from real files
+and is checked for consistency on every read (files that do not add up are refused).
+³ Needs h5py: `pip install "xrdconv[nexus]"`.
+
+Any of these can also be read gzip-compressed (`scan.ras.gz`).
 
 ## Reader options
 
@@ -92,6 +101,7 @@ Some readers take options, passed through `read`:
 ```python
 xrdconv.read("profile.cif", block="meas")            # pick a CIF data block
 xrdconv.read("scan.ras", apply_attenuation=True)     # multiply Rigaku attenuator factors
+xrdconv.read("book.xlsx", sheet="Sample 2")          # one sheet (default: every sheet with data)
 ```
 
 Rigaku files keep the stored intensity column by default, because no

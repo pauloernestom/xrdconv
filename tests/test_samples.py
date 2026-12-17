@@ -94,3 +94,48 @@ def test_real_files_convert_everywhere(src, fmt):
         q = h.loads(h.dumps(p), "f" + h.extensions[0])
     assert len(q.scan) == len(s)
     np.testing.assert_allclose(q.scan.x, s.x, atol=2e-3)
+
+
+# -- the experimental reference corpus (samples/XRD_reference_corpus) ----------
+
+CORPUS = ROOT / "XRD_reference_corpus"
+CORPUS_MANIFEST = CORPUS / "manifest.json"
+# XRDML 2.x counts are multiplied by the attenuation factors on reading; the
+# corpus keeps the stored counts, so this one is compared on x only.
+ATTENUATED = {"fixtures/panalytical/xrdml/panalytical_attenuator.xrdml"}
+CORPUS_CASES = []
+if CORPUS_MANIFEST.exists():
+    for _e in json.loads(CORPUS_MANIFEST.read_text())["entries"]:
+        for _k, _prof in enumerate(_e["profiles"]):
+            CORPUS_CASES.append((_e["path"], _k, _prof))
+
+
+@pytest.mark.skipif(not CORPUS_MANIFEST.exists(), reason="reference corpus not present")
+@pytest.mark.parametrize("path,k,prof", CORPUS_CASES, ids=[f"{c[0]}#{c[1]}" for c in CORPUS_CASES])
+def test_reference_corpus(path, k, prof):
+    if path.endswith(".nxs"):
+        pytest.importorskip("h5py")
+    ref = np.loadtxt(CORPUS / prof["reference_csv"], delimiter=",", skiprows=1, ndmin=2)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        p = xrdconv.read(CORPUS / path)
+    # profiles are listed in file order; files with one scan per profile map 1:1
+    s = p.scans[k] if len(p.scans) > k and len(p.scans[k]) == len(ref) else \
+        next(s for s in p.scans if len(s) == len(ref))
+    np.testing.assert_allclose(s.x, ref[:, 0], atol=1e-4, rtol=0)
+    if path not in ATTENUATED:
+        np.testing.assert_allclose(s.y, ref[:, 1], rtol=1e-6, atol=1e-6)
+
+
+SHIMADZU = ROOT / "20250808_PSVK_2p4MBA_5-40_2_0p6.RAW"
+
+
+@pytest.mark.skipif(not SHIMADZU.exists(), reason="Shimadzu sample not present")
+@pytest.mark.parametrize("suffix", [".RAW", ".ORG"])
+def test_shimadzu_sample(suffix):
+    p = xrdconv.read(SHIMADZU.with_suffix(suffix))
+    assert p.source_format == "shimadzu_raw"
+    s = p.scan
+    assert len(s) == 1751 and s.start == 5.0 and abs(s.stop - 40.0) < 1e-9
+    assert s.step_time == 2.0 and p.wavelength.anode == "Cu"
+    assert s.y.max() == p.metadata["max_count"] == 6342

@@ -19,7 +19,7 @@ own::
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from . import formats as _formats  # noqa: F401  (registers every format)
 from .api import convert, convert_many, detect_format, list_formats, read, write

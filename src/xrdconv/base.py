@@ -78,12 +78,32 @@ class FormatHandler:
 
 
 def _read_bytes(source: Source):
+    """Bytes and filename of ``source``; gzip-compressed files are unpacked
+    (and a trailing ``.gz`` dropped from the name), so ``scan.ras.gz`` reads
+    as ``scan.ras``."""
     if isinstance(source, (bytes, bytearray, memoryview)):
-        return bytes(source), ""
-    if hasattr(source, "read"):
-        return source.read(), getattr(source, "name", "") or ""  # type: ignore[union-attr]
-    p = Path(source)  # type: ignore[arg-type]
-    return p.read_bytes(), str(p)
+        data, name = bytes(source), ""
+    elif hasattr(source, "read"):
+        data, name = source.read(), getattr(source, "name", "") or ""  # type: ignore[union-attr]
+    else:
+        p = Path(source)  # type: ignore[arg-type]
+        data, name = p.read_bytes(), str(p)
+    return gunzip(data, str(name))
+
+
+def gunzip(data: bytes, filename: str = ""):
+    """Unpack gzip data (repeatedly, for doubly packed files)."""
+    import gzip
+    import zlib
+
+    while data[:2] == b"\x1f\x8b":
+        try:
+            data = gzip.decompress(data)
+        except (OSError, EOFError, zlib.error) as e:
+            raise FormatError(f"{filename or 'data'}: broken gzip file ({e})") from None
+        if filename.lower().endswith((".gz", ".gzip")):
+            filename = filename.rsplit(".", 1)[0]
+    return data, filename
 
 
 class Registry:
