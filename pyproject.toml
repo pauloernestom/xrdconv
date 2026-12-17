@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "xrdconv"
+dynamic = ["version"]
+description = "Read, write and convert X-ray powder diffraction file formats (Bruker RAW/BRML, XRDML, Rigaku RAS/RASX, Philips RD/UDF, GSAS, XY and more)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Paulo Ernesto" }]
+keywords = ["xrd", "x-ray diffraction", "powder diffraction", "file conversion", "bruker", "xrdml", "rigaku", "crystallography"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
+]
+dependencies = ["numpy>=1.21"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+xrdconv = "xrdconv.cli:main"
+
+[tool.hatch.version]
+path = "src/xrdconv/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xrdconv"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/xrdconv", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
