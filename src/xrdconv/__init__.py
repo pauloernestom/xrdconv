@@ -19,10 +19,19 @@ own::
 
 from __future__ import annotations
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 from . import formats as _formats  # noqa: F401  (registers every format)
 from .api import convert, convert_many, detect_format, list_formats, read, write
+from .background import (
+    anchor_points,
+    auto_background,
+    fit_background_points,
+    poly_background,
+    remove_background,
+    snip_background,
+    subtract_background,
+)
 from .base import FormatError, FormatHandler, registry
 from .model import (
     Pattern,
@@ -41,14 +50,21 @@ __all__ = [
     "Scan",
     "Wavelength",
     "__version__",
+    "anchor_points",
+    "auto_background",
     "convert",
     "convert_many",
     "detect_format",
     "energy_to_wavelength",
+    "fit_background_points",
     "list_formats",
+    "poly_background",
     "q_to_two_theta",
     "read",
     "registry",
+    "remove_background",
+    "snip_background",
+    "subtract_background",
     "two_theta_to_q",
     "wavelength_to_energy",
     "write",

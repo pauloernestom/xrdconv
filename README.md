@@ -1,6 +1,7 @@
 # xrdconv
 
-Read, write and convert X-ray powder diffraction (XRD) data files in Python.
+Read, write and convert X-ray powder diffraction (XRD) data files in Python,
+and remove their background.
 `xrdconv` is an open, cross-platform alternative to converters such as PowDLL:
 every format has its own module, all of them share one data model, and a
 command line tool covers batch conversion.
@@ -121,6 +122,52 @@ Q data can be written as XY, XYE, CSV, Fit2D CHI and Excel; formats that store
 xrdconv convert sample.raw -o sample_q.xy --q                  # file wavelength
 xrdconv convert *.xy --to xye -o out/ --q --energy 17.48       # XY holds no wavelength
 ```
+
+## Background removal
+
+Estimate a background and subtract it, either automatically or through
+points you pick between the peaks:
+
+```python
+net, bg = xrdconv.remove_background(pattern)                         # automatic (SNIP)
+net, bg = xrdconv.remove_background(pattern, method="snip", width=1.5)  # clip features up to 1.5 deg wide
+net, bg = xrdconv.remove_background(pattern, method="poly", order=5)    # iterative polynomial
+net, bg = xrdconv.remove_background(pattern, points=[12, 24, 31, 47, 57, 71], order=3)
+
+xrdconv.write(net, "sample_net.xy")
+xrdconv.write(bg, "sample_bg.xy")              # the background curve itself
+xrdconv.convert("sample.raw", "sample_net.xrdml", background={"method": "snip"})
+```
+
+* **Anchor points** (`points=`): a polynomial of the chosen `order` is fitted
+  through positions on the scan axis. Each position takes the local intensity
+  (median of the pattern over 10 steps around it), so a rough pick near the
+  baseline is enough; give `(x, y)` pairs to fix a height yourself. The order
+  drops to (number of points − 1) when there are fewer points.
+* **SNIP** (`method="snip"`, the default): peak clipping (Ryan et al. 1988;
+  Morháč et al. 1997) with the LLS transform. `width` is the widest feature,
+  in units of x, that counts as a peak (default: 1/30 of the scan range);
+  broader humps such as amorphous scattering stay in the background. The curve
+  is lifted to the middle of the baseline noise.
+* **Iterative polynomial** (`method="poly"`, `order`, default 4): I-ModPoly
+  (Zhao et al. 2007); fits, pulls the points above the fit down, and refits
+  until only the baseline is left.
+
+`net` keeps the file's wavelength, sample and step time; its `sigma` holds
+the counting errors of the measured data, and `net.metadata["background"]`
+records how the background was made. The functions on plain arrays are
+`snip_background(x, y)`, `poly_background(x, y, order)`,
+`auto_background(x, y, method)`, `fit_background_points(x, y, points, order)`
+and `subtract_background(pattern, background)`.
+
+```bash
+xrdconv convert sample.raw -o sample_net.xy --bg auto               # SNIP
+xrdconv convert sample.raw -o sample_net.xy --bg snip --bg-width 1.5 --bg-save   # + sample_net_bg.xy
+xrdconv convert *.raw --to xye -o out/ --bg poly --bg-order 5
+xrdconv convert sample.raw -o net.xy --bg-points 12,24,31,47,57,71 --bg-order 3
+```
+
+The background is removed on the file's own axis, before any `--q` conversion.
 
 ## Reader options
 
